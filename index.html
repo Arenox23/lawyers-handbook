@@ -27,6 +27,7 @@ button.wa,.wa{background:#146c43;color:#fff;border-radius:4px;padding:8px 12px;t
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--rule);width:min(520px,94vw)}
 label{display:block;font-size:.9rem;margin-top:8px}label>*{display:block;width:100%}
 #lock{max-width:420px;margin:10vh auto;padding:16px}#lock .page{padding:20px}[hidden]{display:none!important}
+.side{display:inline-block;border:1px solid var(--red);border-radius:4px;padding:1px 8px;font-weight:600;font-size:.9rem}
 </style>
 </head>
 <body>
@@ -129,15 +130,15 @@ function wa(c){
  if(!c.date||c.date<today())return'';
  return phone(c)?btn('wa',c.id,L('WhatsApp reminder','व्हाट्सऐप रिमाइंडर'),'wa'):btn('edit',c.id,L('Add phone for WhatsApp','व्हाट्सऐप हेतु नंबर जोड़ें'))
 }
-function card(c,lead){return `<div class="item"><b>${esc(lead||c.item||'–')}</b><div><strong>${esc(c.parties)}</strong>
+function card(c,lead){return `<div class="item"><b>${esc(lead||c.item||'–')}</b><div><strong>${esc(c.parties)}</strong>${c.side?`<div><span class="side">${L('Our client','हमारा पक्षकार')}: ${sideName(c.side)}</span></div>`:`<div class="red">${L('Petitioner or respondent not set','पक्ष दर्ज नहीं')}</div>`}${c.under?`<div class="mut">${L('Filed under','नाम')}: ${esc(c.under)}</div>`:''}
 <div>${esc(c.no)}${c.court?', '+esc(c.court):''}</div><div class="mut">${esc((c.stage==='Disposed'?L('Disposed','निराकृत'):c.stage)||L('Stage not set','स्तर दर्ज नहीं'))}। ${L('Next date','अगली तारीख')}: ${nice(c.date)}</div>
 ${c.notes?`<div class="mut">${esc(c.notes)}</div>`:''}
 <div class="mut">${L('Fee due','बकाया फीस')}: ₹${((+c.fee||0)-(+c.paid||0)).toLocaleString('en-IN')}${c.phone?`. ${L('Client','पक्षकार')}: ${esc(c.client)} <a href="tel:${esc(c.phone)}" style="color:inherit">${esc(c.phone)}</a>`:''}</div>
 <div class="row">${btn('next',c.id,L('Record hearing','पेशी दर्ज करें'),'main')}${btn('edit',c.id,L('Edit','बदलें'))}${wa(c)}${btn('msg',c.id,L('Copy client reminder','रिमाइंडर कॉपी करें'))}</div></div></div>`}
 const list=(a,empty)=>`<div class="page">${a.length?a.join(''):`<div class="empty">${empty}</div>`}</div>`;
-function results(){const a=cases().filter(c=>[c.parties,c.no,c.court,c.client].join(' ').toLowerCase().includes(q.toLowerCase())).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));return list(a.map(c=>card(c)),L('No matching cases.','कोई प्रकरण नहीं मिला।'))}
+function results(){const a=cases().filter(c=>[c.parties,c.no,c.court,c.client,c.under].join(' ').toLowerCase().includes(q.toLowerCase())).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));return `<p class="mut">${L('Cases shown','प्रकरण')}: ${a.length}</p>`+list(a.map(c=>card(c)),L('No matching cases.','कोई प्रकरण नहीं मिला।'))}
 function render(){
- $('#nav').innerHTML=['Cause list','All cases','Tasks','Date counter'].map(n=>btn('tab',n,L(n,{'Cause list':'आज की सूची','All cases':'सभी प्रकरण','Tasks':'कार्य','Date counter':'तारीख गणना'}[n]),n===tab?'on':'')).join('')+'<button onclick="lockNow()">'+L('Lock','लॉक करें')+'</button>'+btn('new','',L('Add case','प्रकरण जोड़ें'));
+ $('#nav').innerHTML=['Cause list','All cases','Import','Tasks','Date counter'].map(n=>btn('tab',n,L(n,{'Cause list':'आज की सूची','All cases':'सभी प्रकरण','Import':'इम्पोर्ट','Tasks':'कार्य','Date counter':'तारीख गणना'}[n]),n===tab?'on':'')).join('')+'<button onclick="lockNow()">'+L('Lock','लॉक करें')+'</button>'+btn('new','',L('Add case','प्रकरण जोड़ें'));
  let h='';
  if(tab==='Cause list'){
   const a=cases().filter(c=>c.date===day).sort((a,b)=>String(a.court).localeCompare(b.court)||a.item-b.item),late=cases().filter(c=>c.date&&c.date<today()&&c.stage!=='Disposed');
@@ -147,23 +148,53 @@ function render(){
   +(late.length?`<h2 class="red">${L('Next date not updated','अगली तारीख दर्ज नहीं')} (${late.length})</h2>`+list(late.map(c=>card(c,'!'))):'');
  }else if(tab==='All cases'){
   h=`<div class="row"><input id="q" placeholder="${L('Search party, case no., court or client','पक्ष, प्रकरण क्रमांक, न्यायालय खोजें')}" value="${esc(q)}" style="width:100%"></div><div class="row">${btn('csv','',L('Copy bot file (CSV)','बॉट फ़ाइल कॉपी करें (CSV)'))}</div><div id="res">${results()}</div>`;
+ }else if(tab==='Import'){h=importView();
  }else if(tab==='Tasks'){
   h=`<div class="row">${btn('task','',L('Add task','कार्य जोड़ें'))}</div>`+list(tasks().sort((a,b)=>(a.date||'9').localeCompare(b.date||'9')).map(t=>`<div class="item"><b>${t.date&&t.date<today()?'<span class="red">!</span>':'•'}</b><div>${esc(t.text)}<div class="mut">${L('Due','नियत')}: ${nice(t.date)}</div><div class="row">${btn('done',t.id,L('Mark done','पूरा हुआ'))}</div></div></div>`),L('No pending tasks. Add filings, drafts or calls here.','कोई लंबित कार्य नहीं।'));
  }else h=`<h2>${L('Date counter','तारीख गणना')}</h2><label>${L('Start date','आरंभ तारीख')}<input type="date" id="from" value="${today()}"></label><label>${L('Days to add','जोड़ने के दिन')}<input type="number" id="n" value="30"></label><p id="out" aria-live="polite"></p><p class="mut">${L('Plain calendar days only. It does not exclude holidays or apply the Limitation Act, so verify every limitation date yourself.','केवल कैलेंडर दिन। अवकाश या परिसीमा अधिनियम लागू नहीं होता, इसलिए हर परिसीमा तारीख स्वयं जाँचें।')}</p>`;
  if((!db||cloud)&&tab==='All cases')h+=`<div class="row"><button data-a="backup">${L('Download backup','बैकअप डाउनलोड करें')}</button><label>${L('Restore backup','बैकअप वापस लाएँ')}<input type="file" id="restore" accept=".json"></label><label>${L('Backup password (if different)','बैकअप पासवर्ड (यदि अलग हो)')}<input type="password" id="bpw"></label></div>`;
  $('#view').innerHTML=h;count()
 }
+const sideName=v=>v==='Petitioner'?L('Petitioner / Complainant','याचिकाकर्ता / परिवादी'):L('Respondent / Accused','प्रतिवादी / अभियुक्त');
+const sideOptions=v=>['','Petitioner','Respondent'].map(o=>`<option value="${o}"${o===(v||'')?' selected':''}>${o?sideName(o):L('Not set','दर्ज नहीं')}</option>`).join('');
+const imp={under:'',court:'',text:'',rows:null};
+// parser-start
+function parseCases(text){
+ const m=[...text.matchAll(/[A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F0-9 .()&_-]*\/ *\d+ *\/ *(?:19|20)\d\d/g)];
+ return m.map((x,i)=>{const part=text.slice(x.index+x[0].length,i+1<m.length?m[i+1].index:text.length);
+  const p=part.match(/^([\s\S]*?)(?:\bversus\b|\bvs\b\.?|\bv\/s\b\.?|विरुद्ध|बनाम)\s*([^\n\t]+)/i);
+  if(!p)return null;const clean=t=>t.replace(/\s+/g,' ').trim();
+  return{no:clean(x[0]),pet:clean(p[1]),res:clean(p[2].split(/ {2,}/)[0].replace(/\bView\b.*$/,'')),side:''}}).filter(r=>r&&r.pet&&r.res)
+}
+// parser-end
+const norm=t=>String(t||'').toLowerCase().replace(/\s/g,'');
+const exists=r=>cases().some(c=>norm(c.no)===norm(r.no)&&(norm(c.court)===norm(imp.court)||norm(c.parties)===norm(r.pet+' vs '+r.res)));
+function importView(){
+ let h=`<p>1. ${L('Open','खोलें')} <a href="https://services.ecourts.gov.in" target="_blank" rel="noopener" style="color:inherit">eCourts</a>, ${L('choose Case Status, then Advocate, and search by bar registration number or name.','Case Status, फिर Advocate चुनें और बार पंजीयन क्रमांक या नाम से खोजें।')}<br>2. ${L('Select and copy the results table, then paste it below. Repeat for each junior.','परिणाम तालिका कॉपी करके नीचे पेस्ट करें। हर जूनियर के लिए दोहराएँ।')}</p>
+ <label>${L('Searched under (advocate or junior name)','किस अधिवक्ता के नाम से खोजा')}<input id="imp-under" value="${esc(imp.under)}"></label><label>${L('Court','न्यायालय')}<input id="imp-court" value="${esc(imp.court)}"></label><label>${L('Paste results here','परिणाम यहाँ पेस्ट करें')}<textarea id="imp-text" rows="7">${esc(imp.text)}</textarea></label><div class="row">${btn('parse','',L('Preview','जाँचें'),'main')}</div>`;
+ if(imp.rows){const fresh=imp.rows.filter(r=>!exists(r)).length;
+  h+=list(imp.rows.map((r,i)=>`<div class="item"><b>${i+1}</b><div><strong>${esc(r.pet)} vs ${esc(r.res)}</strong><div>${esc(r.no)}</div>${exists(r)?`<div class="mut">${L('Already in diary','पहले से दर्ज')}</div>`:`<label>${L('Our client is','हमारा पक्षकार')}<select data-row="${i}">${sideOptions(r.side)}</select></label>`}</div></div>`),L('No cases found. Each case needs a number like CS/12/2025 and “vs” between the parties.','कोई प्रकरण नहीं मिला।'));
+  if(fresh)h+=`<div class="row">${btn('doimport','',L('Import new cases','नए प्रकरण जोड़ें')+' ('+fresh+')','main')}</div>`}
+ return h
+}
+async function doImport(){
+ const rows=imp.rows||[];imp.rows=null;let n=0;
+ for(const r of rows){if(exists(r))continue;if(await save({type:'case',no:r.no,parties:r.pet+' vs '+r.res,side:r.side,client:r.side==='Petitioner'?r.pet:r.side==='Respondent'?r.res:'',court:imp.court,under:imp.under,date:''}))n++}
+ imp.text='';tab='All cases';render();say(n+' cases imported.',n+' प्रकरण जोड़े गए।')
+}
+document.addEventListener('input',e=>{const k={'imp-under':'under','imp-court':'court','imp-text':'text'}[e.target.id];if(k){imp[k]=e.target.value}});
+document.addEventListener('change',e=>{const i=e.target.dataset.row;if(i!==undefined&&imp.rows)imp.rows[i].side=e.target.value});
 function count(){const f=$('#from');if(f&&f.value)$('#out').textContent=L('Result: ','परिणाम: ')+nice(shift(f.value,+$('#n').value||0))}
 function form(title,fields,o,done,del){
  const d=$('#dlg');
- d.innerHTML=`<h2>${title}</h2>`+fields.map(([k,l,t])=>`<label>${l}<input data-k="${k}" type="${t||'text'}" value="${esc(o[k])}"></label>`).join('')+`<p class="red" id="err"></p><div class="row"><button class="main" id="ok">${L('Save','सहेजें')}</button><button id="no">${L('Cancel','रद्द करें')}</button>${del?`<button id="del" class="red">${L('Delete case','प्रकरण हटाएँ')}</button>`:''}</div>`;
+ d.innerHTML=`<h2>${title}</h2>`+fields.map(([k,l,t])=>t==='side'?`<label>${l}<select data-k="${k}">${sideOptions(o[k])}</select></label>`:`<label>${l}<input data-k="${k}" type="${t||'text'}" value="${esc(o[k])}"></label>`).join('')+`<p class="red" id="err"></p><div class="row"><button class="main" id="ok">${L('Save','सहेजें')}</button><button id="no">${L('Cancel','रद्द करें')}</button>${del?`<button id="del" class="red">${L('Delete case','प्रकरण हटाएँ')}</button>`:''}</div>`;
  $('#no').onclick=()=>d.close();
  $('#ok').onclick=async()=>{const v={};d.querySelectorAll('[data-k]').forEach(i=>v[i.dataset.k]=i.value.trim());if(!v[fields[0][0]]){$('#err').textContent=L('Fill in ','भरें: ')+fields[0][1];return}if(await done(v))d.close();else $('#err').textContent=L('Not saved. Please try again.','सहेजा नहीं गया। दोबारा कोशिश करें।')};
  if(del)$('#del').onclick=async e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent=L('Tap again to delete','हटाने के लिए फिर दबाएँ');return}if(await save(o,true))d.close()};
  d.showModal()
 }
-const EN=[['parties','Parties (A vs B)'],['no','Case number'],['court','Court and room'],['item','Item number in cause list','number'],['date','Next hearing date','date'],['stage','Stage (evidence, arguments…)'],['client','Client name'],['phone','Client phone','tel'],['fee','Agreed fee (₹)','number'],['paid','Fee received (₹)','number'],['notes','Notes']];
-const F=()=>EN.map(([k,l,t],i)=>[k,L(l,['पक्षकार (अ विरुद्ध ब)', 'प्रकरण क्रमांक', 'न्यायालय और कक्ष', 'सूची में क्रम संख्या', 'अगली पेशी', 'स्तर (साक्ष्य, तर्क…)', 'पक्षकार का नाम', 'मोबाइल नंबर', 'तय फीस (₹)', 'प्राप्त फीस (₹)', 'टिप्पणी'][i]),t]);
+const EN=[['parties','Parties (A vs B)'],['side','Our client is','side'],['no','Case number'],['court','Court and room'],['item','Item number in cause list','number'],['date','Next hearing date','date'],['stage','Stage (evidence, arguments…)'],['client','Client name'],['phone','Client phone','tel'],['fee','Agreed fee (₹)','number'],['paid','Fee received (₹)','number'],['notes','Notes'],['under','Filed under (advocate name)']];
+const F=()=>EN.map(([k,l,t],i)=>[k,L(l,['पक्षकार (अ विरुद्ध ब)', 'हमारा पक्षकार', 'प्रकरण क्रमांक', 'न्यायालय और कक्ष', 'सूची में क्रम संख्या', 'अगली पेशी', 'स्तर (साक्ष्य, तर्क…)', 'पक्षकार का नाम', 'मोबाइल नंबर', 'तय फीस (₹)', 'प्राप्त फीस (₹)', 'टिप्पणी', 'किस अधिवक्ता के नाम से'][i]),t]);
 async function copy(text){try{await navigator.clipboard.writeText(text);say('Copied.','कॉपी हो गया।')}catch(e){const d=$('#dlg');d.innerHTML='<p>Select and copy this text.</p><textarea rows="8" style="width:100%"></textarea><button id="no">Close</button>';d.querySelector('textarea').value=text;$('#no').onclick=()=>d.close();d.showModal()}}
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b||!ready)return;
@@ -177,10 +208,12 @@ document.addEventListener('click',e=>{
  if(a==='task')form(L('Add task','कार्य जोड़ें'),[['text',L('Task','कार्य')],['date',L('Due date','नियत तारीख'),'date']],{},v=>save({...v,type:'task'}));
  if(a==='done')save(x,true);
  if(a==='wa')editReminder(x);
+ if(a==='parse'){imp.rows=parseCases(imp.text);render()}
+ if(a==='doimport')doImport();
  if(a==='backup'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([cloud?JSON.stringify(items):localStorage.getItem('diary-enc')],{type:'application/json'}));l.download='case-diary-'+today()+'.json';l.click()}
  if(a==='csv'){const f=v=>'"'+String(v||'').replace(/"/g,'""')+'"';copy('name,phone,case_no,court,date\n'+cases().filter(c=>c.phone&&c.date>=today()).map(c=>[c.client,c.phone,c.no||c.parties,c.court,c.date].map(f).join(',')).join('\n'))}
  if(a==='msg')copy(reminder(x));
- if(a==='copy')copy('Cause list, '+nice(day)+'\n'+cases().filter(c=>c.date===day).map(c=>`Item ${c.item||'–'}: ${c.parties}, ${c.no||''}, ${c.court||''} (${c.stage||''})`).join('\n'));
+ if(a==='copy')copy('Cause list, '+nice(day)+'\n'+cases().filter(c=>c.date===day).map(c=>`Item ${c.item||'–'}: ${c.parties}${c.side?' [our client: '+c.side+']':''}, ${c.no||''}, ${c.court||''} (${c.stage||''})`).join('\n'));
 });
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='q'){q=t.value;$('#res').innerHTML=results()}if(t.id==='from'||t.id==='n')count()});
 document.addEventListener('change',e=>{if(e.target.id==='day'&&e.target.value){day=e.target.value;render()}});
