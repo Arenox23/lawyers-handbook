@@ -147,7 +147,7 @@ function render(){
   +(a.length?`<div class="row">${btn('copy','',L('Copy cause list','सूची कॉपी करें'))}</div>`:'')
   +(late.length?`<h2 class="red">${L('Next date not updated','अगली तारीख दर्ज नहीं')} (${late.length})</h2>`+list(late.map(c=>card(c,'!'))):'');
  }else if(tab==='All cases'){
-  h=`<div class="row"><input id="q" placeholder="${L('Search party, case no., court or client','पक्ष, प्रकरण क्रमांक, न्यायालय खोजें')}" value="${esc(q)}" style="width:100%"></div><div class="row">${btn('csv','',L('Copy bot file (CSV)','बॉट फ़ाइल कॉपी करें (CSV)'))}</div><div id="res">${results()}</div>`;
+  h=`<div class="row"><input id="q" type="search" name="case-search" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="${L('Search party, case no., court or client','पक्ष, प्रकरण क्रमांक, न्यायालय खोजें')}" value="${esc(q)}" style="width:100%"></div><div class="row">${btn('csv','',L('Copy bot file (CSV)','बॉट फ़ाइल कॉपी करें (CSV)'))}</div><div id="res">${results()}</div>`;
  }else if(tab==='Import'){h=importView();
  }else if(tab==='Tasks'){
   h=`<div class="row">${btn('task','',L('Add task','कार्य जोड़ें'))}</div>`+list(tasks().sort((a,b)=>(a.date||'9').localeCompare(b.date||'9')).map(t=>`<div class="item"><b>${t.date&&t.date<today()?'<span class="red">!</span>':'•'}</b><div>${esc(t.text)}<div class="mut">${L('Due','नियत')}: ${nice(t.date)}</div><div class="row">${btn('done',t.id,L('Mark done','पूरा हुआ'))}</div></div></div>`),L('No pending tasks. Add filings, drafts or calls here.','कोई लंबित कार्य नहीं।'));
