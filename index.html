@@ -32,6 +32,8 @@ main{max-width:900px}#nav{position:sticky;top:env(safe-area-inset-top,0px);backg
 .page{border-radius:8px;overflow:hidden}.item{grid-template-columns:44px 1fr}.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chip{border:1px solid var(--rule);border-radius:99px;padding:0 9px;font-size:.82rem}.chip.side{border-color:var(--ink);font-weight:600}.chip.warn{border-color:var(--red);color:var(--red)}
 .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.filters select{width:100%}summary{cursor:pointer;font:700 1.05rem Spectral,serif;padding:12px 4px}
 .clrow{display:flex;gap:10px;align-items:flex-start;padding:10px;border-bottom:1px solid var(--rule);margin:0}.clrow>input{display:inline;width:22px;height:22px;flex:none}.clrow>span{overflow-wrap:anywhere}
+dialog{max-height:90vh;border-radius:12px;padding:18px}dialog::backdrop{background:rgba(0,0,0,.55)}.pick{display:flex;gap:6px;align-items:center;margin:0;padding:4px 10px}.pick>input{display:inline;width:auto}
+#print{display:none}@media print{body{background:#fff}body>*{display:none!important}#print{display:block!important;color:#000;font-size:11pt}#print table{width:100%;border-collapse:collapse}#print th,#print td{border:1px solid #000;padding:4px;text-align:left;vertical-align:top}@page{size:A4 landscape;margin:12mm}}
 </style>
 </head>
 <body>
@@ -169,7 +171,7 @@ function render(){
  if(tab==='Cause list'){
   const a=cases().filter(c=>c.date===day).sort((a,b)=>String(a.court).localeCompare(b.court)||a.item-b.item),late=cases().filter(c=>c.date&&c.date<today()&&c.stage!=='Disposed');
   h=`<div class="row">${btn('prev','',L('Previous day','पिछला दिन'))}<input type="date" id="day" value="${day}" aria-label="Diary date">${btn('fwd','',L('Next day','अगला दिन'))}${btn('today','',L('Today','आज'))}</div>
-${courtPanel()}<h2>${nice(day)}: ${a.length} ${L(a.length===1?'case listed':'cases listed','प्रकरण सूचीबद्ध')}</h2>`+list(a.map(c=>card(c)),L('Nothing listed for this day. Use “Add case” and set its next date.','इस दिन कोई प्रकरण नहीं। “प्रकरण जोड़ें” से अगली तारीख दर्ज करें।'))
+<div class="row">${btn('clopen','',L('Add from court list','कोर्ट सूची से जोड़ें'),'main')}${btn('printopen','',L('Print cause list','कॉज़ लिस्ट प्रिंट करें'))}</div><h2>${nice(day)}: ${a.length} ${L(a.length===1?'case listed':'cases listed','प्रकरण सूचीबद्ध')}</h2>`+list(a.map(c=>card(c)),L('Nothing listed for this day. Use “Add case” and set its next date.','इस दिन कोई प्रकरण नहीं। “प्रकरण जोड़ें” से अगली तारीख दर्ज करें।'))
   +(a.length?`<div class="row">${btn('copy','',L('Copy cause list','सूची कॉपी करें'))}</div>`:'')
   +(late.length?`<h2 class="red">${L('Next date not updated','अगली तारीख दर्ज नहीं')} (${late.length})</h2>`+list(late.map(c=>card(c,'!'))):'');
  }else if(tab==='All cases'){
@@ -242,7 +244,9 @@ function caseDetails(c){
  d.showModal()
 }
 const cl={open:false,court:'',text:'',rows:null,bad:[],find:''};
-const ourNames=()=>(items.find(x=>x.id==='settings')||{}).names||'';
+const off=new Set();
+const allNames=()=>[...new Map(cases().map(c=>(c.under||'').trim()).filter(n=>n.replace(/\s/g,'').length>3).map(n=>[n.toLowerCase(),n])).values()];
+const ourNames=()=>allNames().filter(n=>!off.has(n));
 const nm=t=>String(t||'').toLowerCase().replace(/sh/g,'s').replace(/[^a-z\u0900-\u097f]/g,'');
 const noKey=t=>nm0(t).replace(/\/0+/g,'/'),nm0=t=>String(t||'').toLowerCase().replace(/[\s.()\-]/g,'');
 const heads=p=>String(p||'').split(/\s(?:vs\.?|versus|v\/s|बनाम|विरुद्ध|विरूद्ध)\s/i).map(x=>nm(x.trim().split(/\s+/)[0]));
@@ -258,21 +262,33 @@ function readList(text){
 }
 function matchRow(x){
  const h=heads(x.parties),hit=cases().filter(c=>noKey(c.no)===noKey(x.no)),same=hit.find(c=>{const g=heads(c.parties);return g[0]===h[0]&&(!g[1]||!h[1]||g[1]===h[1])});
- const names=ourNames().split(',').map(n=>n.trim()).filter(n=>nm(n).length>3),who=names.find(n=>nm(x.adv||x.parties).includes(nm(n)))||'';
+ const names=ourNames().filter(n=>nm(n).length>3),who=names.find(n=>nm(x.adv||x.parties).includes(nm(n)))||'';
  let side='';const a=x.adv.split(/\svs\.?\s/i);
  if(who&&a.length===2){const p=nm(a[0]).includes(nm(who)),q2=nm(a[1]).includes(nm(who));if(p!==q2)side=p?'Petitioner':'Respondent'}
  return{old:same,other:!same&&hit.length>0,who,side}
 }
 function courtPanel(){
- let h=`<details id="clp"${cl.open?' open':''}><summary>${L('Add from court cause list','कोर्ट की कॉज़ लिस्ट से जोड़ें')}</summary><p class="mut">${L('Choose the date above, copy that day’s list from','ऊपर तारीख चुनें, उस दिन की सूची कॉपी करें')} <a href="https://services.ecourts.gov.in" target="_blank" rel="noopener" style="color:inherit">eCourts</a> ${L('and paste it here.','और यहाँ पेस्ट करें।')}</p>
-<label>${L('Our advocate names (separate with commas)','हमारे अधिवक्ताओं के नाम (कॉमा से अलग)')}<input id="cl-names" value="${esc(ourNames())}"></label><label>${L('Court (optional)','न्यायालय (वैकल्पिक)')}<input id="cl-court" value="${esc(cl.court)}"></label><label>${L('Paste cause list','कॉज़ लिस्ट पेस्ट करें')}<textarea id="cl-text" rows="7">${esc(cl.text)}</textarea></label><div class="row">${btn('clread','',L('Find our cases','हमारे प्रकरण खोजें'),'main')}</div>`;
+ const names=allNames();
+ let h=`<h2>${L('Add from court cause list','कोर्ट की कॉज़ लिस्ट से जोड़ें')}</h2><label>${L('1. Date','1. तारीख')}<input type="date" id="cl-date" value="${day}"></label>
+<p>${L('2. Copy that day’s list from','2. उस दिन की सूची कॉपी करें')} <a href="https://services.ecourts.gov.in" target="_blank" rel="noopener" style="color:inherit">eCourts</a></p>
+<div class="chips">${names.map(n=>`<label class="chip pick"><input type="checkbox" data-name="${esc(n)}"${off.has(n)?'':' checked'}> ${esc(n)}</label>`).join('')||`<span class="red">${L('No advocate names saved on cases yet. Only diary cases will be matched.','प्रकरणों में अभी अधिवक्ता का नाम दर्ज नहीं है।')}</span>`}</div>
+<label>${L('Court (optional)','न्यायालय (वैकल्पिक)')}<input id="cl-court" value="${esc(cl.court)}"></label><label>${L('3. Paste cause list','3. कॉज़ लिस्ट पेस्ट करें')}<textarea id="cl-text" rows="6">${esc(cl.text)}</textarea></label><div class="row">${btn('clread','',L('Find our cases','हमारे प्रकरण खोजें'),'main')}${btn('close','',L('Close','बंद करें'))}</div>`;
  if(cl.rows){
   const rows=cl.rows.map(x=>({...x,...matchRow(x)})).sort((a,b)=>b.pick-a.pick||a.item-b.item);
-  const miss=cases().filter(c=>c.date===day&&!rows.some(x=>x.old&&x.old.id===c.id));
+  const miss=cases().filter(c=>c.date===day&&!rows.some(x=>x.old&&x.old.id===c.id)),text=x=>(x.item+' '+x.no+' '+x.parties+' '+x.adv).toLowerCase();
   h+=`<p><strong>${L('Rows read','पढ़ी गई पंक्तियाँ')}: ${rows.length}. ${L('Ticked','चुने हुए')}: <span id="cl-n">${rows.filter(x=>x.pick).length}</span></strong></p>${cl.bad.length?`<p class="red">${L('Could not read Sr No','ये क्रमांक नहीं पढ़े गए')}: ${esc(cl.bad.join(', '))}</p>`:''}${miss.length?`<p class="red">${L('In your diary for this date but not in this paste','इस तारीख के ये प्रकरण सूची में नहीं')}: ${esc(miss.map(c=>c.no).join(', '))}</p>`:''}
-<input type="search" id="cl-find" autocomplete="off" placeholder="${L('Search this list','इस सूची में खोजें')}" value="${esc(cl.find)}" style="width:100%">`+list(rows.map(x=>`<label class="clrow" data-t="${esc((x.item+' '+x.no+' '+x.parties+' '+x.adv).toLowerCase())}"${x.item&&!(x.item+' '+x.no+' '+x.parties+' '+x.adv).toLowerCase().includes(cl.find.toLowerCase())?' hidden':''}><input type="checkbox" data-pick="${x.i}"${x.pick?' checked':''}><span><strong>${esc(x.item)}. ${esc(x.parties)}</strong><br>${esc(x.no)}<br><span class="mut">${esc(x.adv)}</span> <span class="chip">${x.old?L('In diary','डायरी में'):x.who?L('Advocate name match','अधिवक्ता नाम मिला'):L('Not matched','मेल नहीं')}</span>${x.other?`<span class="chip warn">${L('Same number in diary, parties differ','क्रमांक वही, पक्षकार अलग')}</span>`:''}</span></label>`),L('No rows found.','कोई पंक्ति नहीं मिली।'))
+<input type="search" id="cl-find" autocomplete="off" placeholder="${L('Search this list','इस सूची में खोजें')}" value="${esc(cl.find)}" style="width:100%">`+list(rows.map(x=>`<label class="clrow" data-t="${esc(text(x))}"${text(x).includes(cl.find.toLowerCase())?'':' hidden'}><input type="checkbox" data-pick="${x.i}"${x.pick?' checked':''}><span><strong>${esc(x.item)}. ${esc(x.parties)}</strong><br>${esc(x.no)}<br><span class="mut">${esc(x.adv)}</span> <span class="chip">${x.old?L('In diary','डायरी में'):x.who?L('Advocate name match','अधिवक्ता नाम मिला'):L('Not matched','मेल नहीं')}</span>${x.other?`<span class="chip warn">${L('Same number in diary, parties differ','क्रमांक वही, पक्षकार अलग')}</span>`:''}</span></label>`),L('No rows found.','कोई पंक्ति नहीं मिली।'))
   +`<div class="row">${btn('clsave','',L('Add ticked cases to this date','चुने प्रकरण इस तारीख में जोड़ें'),'main')}</div>`}
- return h+'</details>'
+ return h
+}
+function openCl(){const d=$('#dlg');d.innerHTML=courtPanel();if(!d.open)d.showModal()}
+const rematch=()=>{if(cl.rows)cl.rows.forEach(x=>{const m=matchRow(x);x.pick=!!(m.old||m.who)})};
+function printOpen(){const d=$('#dlg');d.innerHTML=`<h2>${L('Print cause list','कॉज़ लिस्ट प्रिंट करें')}</h2><label>${L('Date','तारीख')}<input type="date" id="pr-date" value="${day}"></label><div class="row">${btn('print','',L('Print / Save PDF','प्रिंट / PDF'),'main')}${btn('close','',L('Close','बंद करें'))}</div>`;d.showModal()}
+function printList(date){
+ const a=cases().filter(c=>c.date===date).sort((x,y)=>String(x.court||'').localeCompare(y.court||'')||x.item-y.item);
+ let p=$('#print');if(!p){p=document.createElement('div');p.id='print';document.body.append(p)}
+ p.innerHTML=`<h2>${L('Cause list','कॉज़ लिस्ट')}: ${nice(date)} (${a.length})</h2><table><tr>${[L('No.','क्र.'),L('Item','सूची क्र.'),L('Case number','प्रकरण क्रमांक'),L('Parties','पक्षकार'),L('Court','न्यायालय'),L('Stage','स्तर'),L('Our client','हमारा पक्ष'),L('Next date / remarks','अगली तारीख / टिप्पणी')].map(t=>`<th>${t}</th>`).join('')}</tr>${a.map((c,i)=>`<tr>${[i+1,c.item,c.no,c.parties,c.court,c.stage,c.side?sideName(c.side):'',''].map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`;
+ window.print()
 }
 async function saveList(){
  const picked=cl.rows.filter(x=>x.pick),date=day;cl.rows=null;let n=0;
@@ -280,11 +296,13 @@ async function saveList(){
   const next=o?{...o,date:date<today()&&o.date>date?o.date:date,stage:x.stage||o.stage,item:x.item,court:o.court||cl.court,under:o.under||m.who,side:o.side||m.side}
    :{type:'case',no:x.no,parties:x.parties,date,stage:x.stage,item:x.item,court:cl.court,under:m.who,side:m.side,client:''};
   if(await save(next))n++}
- cl.text='';cl.open=false;render();say(n+' cases added to '+nice(date)+'.',n+' प्रकरण जोड़े गए।')
+ cl.text='';$('#dlg').close();render();say(n+' cases added to '+nice(date)+'.',n+' प्रकरण जोड़े गए।')
 }
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='cl-text')cl.text=t.value;if(t.id==='cl-court')cl.court=t.value;
  if(t.id==='cl-find'){cl.find=t.value;document.querySelectorAll('.clrow').forEach(el=>el.hidden=!el.dataset.t.includes(t.value.toLowerCase()))}});
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='cl-names')save({id:'settings',type:'settings',names:t.value});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='cl-date'&&t.value){day=t.value;render();openCl()}
+ if(t.dataset.name!==undefined){t.checked?off.delete(t.dataset.name):off.add(t.dataset.name);rematch();openCl()}
+ if(t.id==='cl-names')save({id:'settings',type:'settings',names:t.value});
  if(t.dataset.pick!==undefined&&cl.rows){cl.rows[t.dataset.pick].pick=t.checked;$('#cl-n').textContent=cl.rows.filter(x=>x.pick).length}});
 document.addEventListener('toggle',e=>{if(e.target.id==='clp')cl.open=e.target.open},true);
 function count(){const f=$('#from');if(f&&f.value)$('#out').textContent=L('Result: ','परिणाम: ')+nice(shift(f.value,+$('#n').value||0))}
@@ -311,7 +329,11 @@ document.addEventListener('click',e=>{
  if(a==='task')form(L('Add task','कार्य जोड़ें'),[['text',L('Task','कार्य')],['date',L('Due date','नियत तारीख'),'date']],{},v=>save({...v,type:'task'}));
  if(a==='done')save(x,true);
  if(a==='wa')editReminder(x);
- if(a==='clread'){const names=$('#cl-names').value,go=()=>{const o=readList(cl.text);cl.bad=o.bad;cl.find='';cl.open=true;cl.rows=o.rows.map((x,i)=>{const m=matchRow(x);return{...x,i,pick:!!(m.old||m.who)}});render()};if(names!==ourNames())save({id:'settings',type:'settings',names}).then(go);else go()}
+ if(a==='clopen'){cl.rows=null;openCl()}
+ if(a==='clread'){const o=readList(cl.text);cl.bad=o.bad;cl.find='';cl.rows=o.rows.map((x,i)=>({...x,i}));rematch();openCl()}
+ if(a==='close')$('#dlg').close();
+ if(a==='printopen')printOpen();
+ if(a==='print'){const date=$('#pr-date').value;if(date){$('#dlg').close();printList(date)}}
  if(a==='clsave')saveList();
  if(a==='clear'){for(const k in flt)flt[k]='';q='';render()}
  if(a==='info')caseDetails(x);
